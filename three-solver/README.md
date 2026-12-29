@@ -2,13 +2,14 @@
 
 Shared for the work that follows [#901](https://github.com/WolframInstitute/Rule30PrizeKit/pull/901) and [#906](https://github.com/WolframInstitute/Rule30PrizeKit/pull/906). This branch is only for sharing files. It is not meant to be merged.
 
-**Status.** Everything here is a computer search, not a Lean proof. The programs were written with Claude Code, and no mathematician has checked them. The checks that were made are listed below.
+**Status.** The solver results are computer searches, not Lean proofs. The three theorems in `lean/MixedPeriods.lean` are proved in Lean, but they are a draft: not submitted, and not yet run through the kit's `Check.lean`. Everything was written with Claude Code, and no mathematician has checked it.
 
 | File | What it does |
 |---|---|
 | `word_solver.py` | Asks CaDiCaL for a word that obeys the rules, in a window or on a whole circle. Can count the proof steps that are really used, or write the CNF file. |
 | `forward.cpp` | Reads the center to the right cell by cell and drops a branch when a rule breaks. Uses all cores. |
 | `small_facts.py` | Splits the solver proof into a chain of small facts of the form "this short pattern is impossible". |
+| `lean/MixedPeriods.lean` | Three theorems about periods with a large odd part, see below. |
 
 Needed: Python 3 without packages, a C++17 compiler, and CaDiCaL. The copy that comes with Lean is found automatically if Lean was installed with elan. Otherwise set `CADICAL=/path/to/cadical`.
 
@@ -69,10 +70,41 @@ So `wbw` should shorten the search for 32 as well, by about four times.
 
 `wbw` matters here: without it, 192 was undecided after 100 s with three seeds, and 448 and 576 after 600 s.
 
+## Lean: periods with a large odd part
+Machine `Three`, white left half, any right half. The center has no period of these forms from some tick on, unless it is white at every tick. In all three `p` is odd.
+
+| Theorem | Period | Condition on `p` | Example |
+|---|---|---|---|
+| `no_prime_power` | `2^a * p^e`, every `e ≥ 1` | every number not divisible by `p` is a power of two modulo `p^2`, and `p > 2a + 1` | `2^a * 19^e` for `a ≤ 8` |
+| `no_signed` | `2^a * p` | every nonzero residue modulo `p` is plus or minus a power of two, and `p > 4a + 1` | `103 * 2^a` for `a ≤ 25` |
+| `no_signed_power` | `2^a * p^e`, every `e ≥ 1` | as for `no_signed`, and `2^(p-1)` is 1 modulo `p` but not modulo `p^2` | `2^a * 47^e` for `a ≤ 11` |
+
+After #906 only the cases with `a ≥ 5` are new.
+
+The file needs `Rule30PairEcho` from #901, which was not in `main` when this branch was made. To compile it, from a clone of this fork:
+
+```
+git fetch origin pair-echo three-solver
+git checkout pair-echo
+git show origin/three-solver:three-solver/lean/MixedPeriods.lean > lean/MixedPeriods.lean
+cd lean && lake build Ruliology.CellularAutomata.Rule30PairEcho && lake env lean MixedPeriods.lean
+```
+
+It compiled in about 10 s with #901 at `606aec4`. The axioms are propext, Classical.choice and Quot.sound.
+
+Lemmas that may be useful for other cases:
+- `free_next`: some black pair has no pair one tick later in any row (used for `no_prime_power`).
+- `other_level`: a row that is disturbed at one level is not disturbed one round of the powers of two later (used for `no_signed`).
+- `quiet`: some row is not disturbed at all, by a parity count (used for `no_signed_power`).
+- `early`: the rules hold from level `a` on. This has the same content as `settle` in #906, which came first. It is proved again here only because #906 was not merged yet.
+
+Still planned before submission: use `settle` instead of `early`, and state the theorems with shared lemmas, as asked in #901.
+
 ## Checks
 - **The solver and the forward search agree on the exact length.** The longest word that starts with a pair ends at cell 90 (levels 4 to 7), 66 (levels 4 to 7, `wbw`) and 237 (levels 5 to 8, `wbw`). One more cell makes it impossible, in both programs.
 - **Every word that is found is checked again** from the definition of black and mono, outside the solver.
 - **Controls that must have a word do have one:** the all-white center (`white`), and without mono (`nomono`) for example the repeating word `110000`, with levels 5 to 9 and 300 cells on each side.
+- **Lean:** 27 damaged versions of the three theorems (for example with a weaker condition) are rejected.
 - The solver's own proofs were not replayed with a separate checker.
 
 ## Jobs that are too slow for a laptop
