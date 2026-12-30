@@ -2,14 +2,14 @@
 
 Shared for the work that follows [#901](https://github.com/WolframInstitute/Rule30PrizeKit/pull/901) and [#906](https://github.com/WolframInstitute/Rule30PrizeKit/pull/906). This branch is only for sharing files. It is not meant to be merged.
 
-**Status.** The solver results are computer searches, not Lean proofs. The three theorems in `lean/MixedPeriods.lean` are proved in Lean, but they are a draft: not submitted, and not yet run through the kit's `Check.lean`. Everything was written with Claude Code, and no mathematician has checked it.
+**Status.** The solver results are computer searches, not Lean proofs. The theorem in `lean/MixedPeriods.lean` is proved in Lean, but it is a draft and not submitted. Everything was written with Claude Code, and no mathematician has checked it.
 
 | File | What it does |
 |---|---|
 | `word_solver.py` | Asks CaDiCaL for a word that obeys the rules, in a window or on a whole circle. Can count the proof steps that are really used, or write the CNF file. |
 | `forward.cpp` | Reads the center to the right cell by cell and drops a branch when a rule breaks. Uses all cores. |
 | `small_facts.py` | Splits the solver proof into a chain of small facts of the form "this short pattern is impossible". |
-| `lean/MixedPeriods.lean` | Three theorems about periods with a large odd part, see below. |
+| `lean/MixedPeriods.lean` | One theorem about periods with a large odd part, see below. |
 
 Needed: Python 3 without packages, a C++17 compiler, and CaDiCaL. The copy that comes with Lean is found automatically if Lean was installed with elan. Otherwise set `CADICAL=/path/to/cadical`.
 
@@ -71,15 +71,26 @@ So `wbw` should shorten the search for 32 as well, by about four times.
 `wbw` matters here: without it, 192 was undecided after 100 s with three seeds, and 448 and 576 after 600 s.
 
 ## Lean: periods with a large odd part
-Machine `Three`, white left half, any right half. The center has no period of these forms from some tick on, unless it is white at every tick. In all three `p` is odd.
+Machine `Three`, white left half, any right half. **`no_period_pow`:** let `p > 1` be odd, and let
 
-| Theorem | Period | Condition on `p` | Example |
-|---|---|---|---|
-| `no_prime_power` | `2^a * p^e`, every `e ≥ 1` | every number not divisible by `p` is a power of two modulo `p^2`, and `p > 2a + 1` | `2^a * 19^e` for `a ≤ 8` |
-| `no_signed` | `2^a * p` | every nonzero residue modulo `p` is plus or minus a power of two, and `p > 4a + 1` | `103 * 2^a` for `a ≤ 25` |
-| `no_signed_power` | `2^a * p^e`, every `e ≥ 1` | as for `no_signed`, and `2^(p-1)` is 1 modulo `p` but not modulo `p^2` | `2^a * 47^e` for `a ≤ 11` |
+- every number not divisible by `p` be plus or minus a power of two modulo `p`,
+- none of `2^1, 2^2, …, 2^(2a)` be 1 modulo `p`,
+- `e = 1`, or some power of two be 1 modulo `p` but not modulo `p^2`.
 
-After #906 only the cases with `a ≥ 5` are new.
+Then the center has no period `2^a * p^e` from some tick on, unless it is white at every tick.
+
+| Period, every `e ≥ 1` | Excluded for |
+|---|---|
+| `2^a * 19^e` | `a ≤ 8` |
+| `2^a * 47^e` | `a ≤ 11` |
+| `2^a * 101^e` | `a ≤ 49` |
+| `2^a * 103^e` | `a ≤ 25` |
+
+This one theorem replaces the three in the first version of this file, and it contains `no_period` of #901. All four older statements are derived from it at the end of the file. After #906 only the cases with `a ≥ 5` are new.
+
+**Idea.** The landing places of a pair fall into `q` classes, where `q` is the order of 2 modulo `p`. In each class one landing place hears an even number of far pairs (`quiet`, by a parity count on a square table, `triangle`), so it needs a pair at one of `2a + 1` near places. Two classes never share a place, so `q ≤ 2a` (`few_classes`).
+
+`settle` is from #906 and is copied into the file with its helper lemmas, so that the file compiles with #901 alone. It shortens the proof a lot, because the rules can be used from level `a` on.
 
 The file needs `Rule30PairEcho` from #901, which was not in `main` when this branch was made. To compile it, from a clone of this fork:
 
@@ -90,21 +101,15 @@ git show origin/three-solver:three-solver/lean/MixedPeriods.lean > lean/MixedPer
 cd lean && lake build Ruliology.CellularAutomata.Rule30PairEcho && lake env lean MixedPeriods.lean
 ```
 
-It compiled in about 10 s with #901 at `606aec4`. The axioms are propext, Classical.choice and Quot.sound.
+In a fresh clone the first build is slow, well over 10 minutes on a laptop, because of `Rule30LeftAntiPeriod` in the kit. After that the file itself takes a few seconds. The axioms are propext, Classical.choice and Quot.sound.
 
-Lemmas that may be useful for other cases:
-- `free_next`: some black pair has no pair one tick later in any row (used for `no_prime_power`).
-- `other_level`: a row that is disturbed at one level is not disturbed one round of the powers of two later (used for `no_signed`).
-- `quiet`: some row is not disturbed at all, by a parity count (used for `no_signed_power`).
-- `early`: the rules hold from level `a` on. This has the same content as `settle` in #906, which came first. It is proved again here only because #906 was not merged yet.
-
-Still planned before submission: use `settle` instead of `early`, and state the theorems with shared lemmas, as asked in #901.
+A version inside the kit modules, with #901 and #906 together, also exists as a local draft. The kit's `Check.lean` passes for it.
 
 ## Checks
 - **The solver and the forward search agree on the exact length.** The longest word that starts with a pair ends at cell 90 (levels 4 to 7), 66 (levels 4 to 7, `wbw`) and 237 (levels 5 to 8, `wbw`). One more cell makes it impossible, in both programs.
 - **Every word that is found is checked again** from the definition of black and mono, outside the solver.
 - **Controls that must have a word do have one:** the all-white center (`white`), and without mono (`nomono`) for example the repeating word `110000`, with levels 5 to 9 and 300 cells on each side.
-- **Lean:** 27 damaged versions of the three theorems (for example with a weaker condition) are rejected.
+- **Lean:** 19 damaged versions of the theorem and its examples (for example with a weaker condition) are rejected.
 - The solver's own proofs were not replayed with a separate checker.
 
 ## Jobs that are too slow for a laptop
