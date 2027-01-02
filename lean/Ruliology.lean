@@ -815,6 +815,7 @@ public import Ruliology.CellularAutomata.Rule30BulkLowerDensity
 public import Ruliology.CellularAutomata.Rule30EpisodeDoublings
 public import Ruliology.CellularAutomata.Rule30AlmostEveryLeft
 public import Ruliology.CellularAutomata.Rule30UndisturbedStarts
+public import Ruliology.CellularAutomata.Rule30RuleCoins
 public import Ruliology.CellularAutomata.Rule30PrescribedDiagonals
 public import Ruliology.CellularAutomata.Rule30UndisturbedWords
 public import Ruliology.CellularAutomata.Rule30WhiteDiagonalSearch
