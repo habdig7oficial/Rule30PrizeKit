@@ -11,14 +11,16 @@ A plain world has Rule 30 at the cells `-m, …, K` and Rule 90 at every other c
 * `plain_window`: Rule 30 at the eleven cells `-8, …, 2`, Rule 90 at every other cell, and the six black cells -10, -9, -6, -4, 3 and 4 at the start. The center is
   `00010011` again and again, from tick 0 on.
 * `only_center`: no other column of this world is eventually periodic.
-* `six_cells`, `three_cells`: two smaller worlds, with Rule 30 at `-5, …, 0` and at `-2, …, 0`. Their centers are `0010` and `01` again and again.
 * `follows`: the general tool. If a finite table passes finite checks (`Table.Good`), the world follows the table at every tick.
 
 **Method.** Let `h` be black at the ticks `0, 2^n, 2 * 2^n, …` and let `E` be the sum of `h` at the delays `1, 2, 4, 8, …`. In such a world every column near the center is a sum
 of finitely many delayed copies of `h` and `E` (`form`). A Rule 90 half answers a column with its sum over the delays `1, 3, 7, …`, and by `Rule30PairEcho.S_S` this takes forms to
 forms (`S_form`). In the window the color of `E` is known from the phase alone, except at the multiples of `2^n` (`E_phase`), where the check goes through all possible colors.
 
-**Limits.** These are single examples. `Rule30AnyWindow` has a repeating center for a window of every size, but its worlds need a few cells with other rules. Whether plain worlds
+**Neighbors.** `Rule30ThreeRepeats` has Rule 30 at `-1, 0, 1`, a white left half and a right half that may have infinitely many black cells; here the start is finite, with
+black cells on both sides.
+
+**Limits.** This is a single example. `Rule30AnyWindow` has a repeating center for a window of every size, but its worlds need a few cells with other rules. Whether plain worlds
 with a repeating center exist for every size is open.
 -/
 
@@ -535,7 +537,7 @@ theorem one_column {e : Int} (black : T.start e = true) (white : ∀ p, p < e �
 
 end Table
 
-/-! ## The examples -/
+/-! ## The example -/
 
 /-- Rule 30 at the cells `-8, …, 2` -/
 def eleven : Table where
@@ -552,35 +554,7 @@ def eleven : Table where
   fixRight := [-2]
   fixLeft := [-2]
 
-/-- Rule 30 at the cells `-5, …, 0` -/
-def six : Table where
-  n := 2
-  m := 5
-  K := 0
-  cells := [-3, -1, 1]
-  a := [[-3, -1], [-2], [-1, 0, 1], [], [1, 4], [0, 1, 4], [2], [-1, 2, 3]]
-  b := [[-4, -3, -1], [-3, -2, -1], [-2], [-1], [0, 1], [1], [], [-2, 1, 2]]
-  right := [0]
-  left := []
-  fixRight := [-1]
-  fixLeft := []
-
-/-- Rule 30 at the cells `-2, -1, 0` -/
-def three : Table where
-  n := 1
-  m := 2
-  K := 0
-  cells := [-1, 6]
-  a := [[-1, 1], [0, 1], [0], [1], [-6, -5, -4, -2, 0]]
-  b := [[-2, -1], [-1, 0], [0], [], [-7, -5, -3, -1, 0]]
-  right := [5, 1]
-  left := []
-  fixRight := [-6, -5, -3, -2, -1]
-  fixLeft := []
-
 theorem eleven_good : eleven.Good 8 2 := by constructor <;> decide +kernel
-theorem six_good : six.Good 8 3 := by constructor <;> decide +kernel
-theorem three_good : three.Good 8 4 := by constructor <;> decide +kernel
 
 /-- a column with the delays `a` of `h` only is a repeating word -/
 theorem plain {n : Nat} {l : List Int} {word : Nat} (e : ∀ r, r < 2^n → (∀ d, d ∈ l → 0 ≤ d ∧ d < (2^n : Nat)) ∧ sum (h n) l (r:Nat) = word.testBit r) (t : Nat) :
@@ -614,20 +588,6 @@ theorem eleven_center (t : Nat) : eleven.world t 0 = (0b11001000).testBit (t % 8
   have a := Table.follows eleven_good t 9 (by decide)
   rw [show -(eleven.m:Int)-1+((9:Nat):Int) = 0 from rfl] at a
   rw [a]; show xor (sum (h 3) [3, 6, 7] t) false = _; rw [Bool.xor_false]; exact plain (n := 3) (by decide +kernel) t
-
-theorem six_center (t : Nat) : six.world t 0 = decide (t % 4 = 2) := by
-  have a := Table.follows six_good t 6 (by decide)
-  rw [show -(six.m:Int)-1+((6:Nat):Int) = 0 from rfl] at a
-  rw [a]; show xor (sum (h 2) [2] t) false = _; rw [Bool.xor_false, plain (n := 2) (word := 4) (by decide +kernel) t]
-  have : ∀ r, r < 4 → (4).testBit r = decide (r = 2) := by decide
-  exact this _ (Nat.mod_lt _ (by decide))
-
-theorem three_center (t : Nat) : three.world t 0 = decide (t % 2 = 1) := by
-  have a := Table.follows three_good t 3 (by decide)
-  rw [show -(three.m:Int)-1+((3:Nat):Int) = 0 from rfl] at a
-  rw [a]; show xor (sum (h 1) [1] t) false = _; rw [Bool.xor_false, plain (n := 1) (word := 2) (by decide +kernel) t]
-  have : ∀ r, r < 2 → (2).testBit r = decide (r = 1) := by decide
-  exact this _ (Nat.mod_lt _ (by decide))
 
 /-- A plain world: Rule 30 at the cells `lo, …, hi`, Rule 90 at every other cell, the black cells of `start` at tick `0`. -/
 structure Plain (lo hi : Int) (start : List Int) (x : Nat → Int → Bool) : Prop where
@@ -665,13 +625,5 @@ theorem only_center {x : Nat → Int → Bool} (hx : Plain (-8) 2 [-10, -9, -6, 
   refine Table.one_column (T := eleven) (e := -10) (by decide) (fun q hq => decide_eq_false fun m => ?_) n hp c
   have : ∀ d, d ∈ eleven.cells → -10 ≤ d := by decide
   have := this q m; omega
-
-/-- Rule 30 at the cells `-5, …, 0` only, three black cells at the start: the center is `0010` again and again. -/
-theorem six_cells {x : Nat → Int → Bool} (hx : Plain (-5) 0 [-3, -1, 1] x) (t : Nat) : x t 0 = decide (t % 4 = 2) := by
-  rw [hx.unique six.plain_world t 0]; exact six_center t
-
-/-- Rule 30 at the cells `-2, -1, 0` only, two black cells at the start: the center is `01` again and again. -/
-theorem three_cells {x : Nat → Int → Bool} (hx : Plain (-2) 0 [-1, 6] x) (t : Nat) : x t 0 = decide (t % 2 = 1) := by
-  rw [hx.unique three.plain_world t 0]; exact three_center t
 
 end Ruliology.CellularAutomata.Rule30PlainWindow
