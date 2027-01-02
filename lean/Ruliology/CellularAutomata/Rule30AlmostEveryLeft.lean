@@ -136,7 +136,8 @@ private theorem readings_all (f : Nat → Bool) (t n : Nat) : readings f t n ∈
   have h := mem_all (readings f t n)
   rwa [readings_length] at h
 
-private theorem flat_le {α β : Type} (l : List α) (f : α → List β) (c : Nat)
+/-- If every list `f a` has at most `c` entries, all of them together have at most `c` per entry of `l`. -/
+theorem flat_le {α β : Type} (l : List α) (f : α → List β) (c : Nat)
     (h : ∀ a, a ∈ l → (f a).length ≤ c) : (l.flatMap f).length ≤ l.length * c := by
   induction l with
   | nil => simp

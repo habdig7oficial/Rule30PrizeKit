@@ -1,5 +1,6 @@
 module
 
+public import Ruliology.CellularAutomata.Rule30Realization
 public import Ruliology.CellularAutomata.Rule30UndisturbedStarts
 
 /-!
@@ -9,8 +10,9 @@ A small addition to `Rule30ThinSet`. Every cell has one fixed rule for all time.
 some cells `e - A 0`, `e - A 1`, …, no two of them neighbors, toss one fair coin each before the start: Rule 30 or Rule 150. All other cells of the line follow Rule 30.
 
 * `almost_every`: for almost every outcome of the coins no column at all is eventually periodic. `center` is the case of one black cell and the center column.
-* `every_pattern`: in every column `p` from cell `e - A 0` on, the colors at the ticks `arrival A e p i` are an exact image of the coins: every sequence of colors comes from one and
-  only one outcome. For one black cell these are the ticks `2 A i + 1` of the center (`center_shows`), so there the center is a sequence of fair independent coins.
+* `first_coins`: in every column `p` from cell `e - A 0` on, the first `n` coins and the first `n` colors at the ticks `arrival A e p i` determine each other, for every `n`. So these
+  colors are fair and independent coins too. For one black cell these are the ticks `2 A i + 1` of the center (`center_first`).
+* `every_pattern`, `center_shows`: every whole sequence of colors at these ticks comes from one and only one outcome.
 * `all_rule30`: if all coins show Rule 30, this is Rule 30 from one black cell.
 
 The set can be as thin as one wants. In place of Rule 150 any rule works that adds the left neighbor, agrees with Rule 30 at white cells and differs from it at a black cell with a
@@ -32,7 +34,8 @@ covered by finite lists of words of arbitrarily small total weight; that this me
 namespace Ruliology.CellularAutomata.Rule30RuleCoins
 
 open Rule30Jen (EventuallyPeriodic allLists mem_allLists length_allLists)
-open Rule30AlmostEveryLeft (firstCells)
+open Rule30AlmostEveryLeft (firstCells flat_le)
+open Rule30Realization (seed)
 open Rule30UndisturbedStarts (NullCoins)
 
 /-- What a cell adds to its left neighbor: Rule 30, or the other rule `g` if `d`. -/
@@ -251,23 +254,32 @@ theorem reach (o : Other g) (h : Apart A) (left : ∀ p, p < e → x p = false) 
     generalize run g (coins A e w) x (arrival A e p i) p = b'
     cases s i <;> cases b <;> cases b' <;> simp
 
-/-- **One coin, one reading.** In every column from the first coin on, the colors at the arrival ticks are an exact image of the coins: every sequence of colors comes from one
-and only one sequence of coins. -/
+theorem reached (h : Apart A) {p : Int} (hp : e - A 0 ≤ p) (i : Nat) : e - A i ≤ p := by
+  rcases Nat.eq_zero_or_pos i with c | c
+  · subst c; exact hp
+  · have := h.lt c; omega
+
+/-- **The first `n` coins and the first `n` readings determine each other**, for every `n`, in every column from the first coin on. So among the `2 ^ n` outcomes of the first `n`
+coins every word of `n` readings occurs exactly once: fair independent coins give fair independent readings. -/
+theorem first_coins (o : Other g) (h : Apart A) (left : ∀ p, p < e → x p = false) (start : x e = true) {p : Int} (hp : e - A 0 ≤ p) (v w : Nat → Bool) (n : Nat) :
+    (∀ i, i < n → v i = w i) ↔ ∀ i, i < n → run g (coins A e v) x (arrival A e p i) p = run g (coins A e w) x (arrival A e p i) p := by
+  constructor
+  · intro c i hi
+    exact same o h left (i := i+1) (fun j hj => c j (by omega)) _ p (by have := h.gap i; have := reached (e := e) h hp i; simp only [arrival]; omega)
+  · intro c i
+    induction i using Nat.strongRecOn with
+    | ind i ih =>
+      intro hi
+      refine Classical.byContradiction fun no => ?_
+      exact flip_at o h left start (fun j hj => ih j hj (by omega)) no (reached h hp i) (c i hi)
+
+/-- **One coin, one reading.** Every sequence of colors at the arrival ticks comes from one and only one sequence of coins. -/
 theorem every_pattern (o : Other g) (h : Apart A) (left : ∀ p, p < e → x p = false) (start : x e = true) {p : Int} (hp : e - A 0 ≤ p) (s : Nat → Bool) :
     ∃ w, (∀ i, run g (coins A e w) x (arrival A e p i) p = s i) ∧ ∀ v, (∀ i, run g (coins A e v) x (arrival A e p i) p = s i) → v = w :=
-  ⟨_, reach o h left start hp s, fun v hv => determined o h left start hp (k := 0) (fun _ hj => by omega) fun i => by rw [hv i, reach o h left start hp s i]⟩
+  ⟨_, reach o h left start hp s, fun v hv => funext fun i =>
+    (first_coins o h left start hp v (fun j => pick g A e x p s (j+1) j) (i+1)).2 (fun j _ => by rw [hv j, reach o h left start hp s j]) i (by omega)⟩
 
 /-! ### Almost every choice of the coins -/
-
-private theorem flat_le {α β : Type} (l : List α) (f : α → List β) (c : Nat) (h : ∀ a, a ∈ l → (f a).length ≤ c) :
-    (l.flatMap f).length ≤ l.length * c := by
-  induction l with
-  | nil => simp
-  | cons a l ih =>
-    have h1 := h a (by simp)
-    have h2 := ih fun b hb => h b (by simp [hb])
-    simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.succ_mul]
-    omega
 
 /-- a sequence that repeats is known from its beginning -/
 private theorem periodic_known {f f' : Nat → Bool} {S P : Nat} (hP : 0 < P) (hS : P ≤ S) (r : ∀ t, S ≤ t → f (t+P) = f t) (r' : ∀ t, S ≤ t → f' (t+P) = f' t)
@@ -350,25 +362,29 @@ theorem almost_every (o : Other g) (h : Apart A) (left : ∀ p, p < e → x p = 
 
 /-! ### One black cell -/
 
-/-- one black cell at `0` -/
-def one (p : Int) : Bool := decide (p = 0)
-
 /-- **From one black cell.** Every cell follows Rule 30 for ever, except that each cell `-A j` tosses one coin before the start: Rule 30 or Rule 150. For almost every outcome the
 center is not eventually periodic. -/
-theorem center (h : Apart A) : NullCoins fun w => EventuallyPeriodic fun t => run xor (coins A 0 w) one t 0 := fun m => by
-  obtain ⟨N, W, small, all⟩ := almost_every other_150 h (x := one) (e := 0) (fun p hp => by simp [one]; omega) (by simp [one]) m
+theorem center (h : Apart A) : NullCoins fun w => EventuallyPeriodic fun t => run xor (coins A 0 w) seed t 0 := fun m => by
+  obtain ⟨N, W, small, all⟩ := almost_every other_150 h (x := seed) (e := 0) (fun p hp => by simp [seed]; omega) (by simp [seed]) m
   exact ⟨N, W, small, fun w hw => all w ⟨0, hw⟩⟩
 
-/-- The color of the center at tick `2 A i + 1` is coin `i`, up to a change that depends only on the earlier coins. So these colors are fair and independent coins. -/
+private theorem center_tick (i : Nat) : arrival A 0 0 i = 2 * A i + 1 := by simp only [arrival]; omega
+
+/-- **The center shows fair coins.** The first `n` coins and the first `n` colors of the center at the ticks `2 A i + 1` determine each other, for every `n`. -/
+theorem center_first (h : Apart A) (v w : Nat → Bool) (n : Nat) :
+    (∀ i, i < n → v i = w i) ↔ ∀ i, i < n → run xor (coins A 0 v) seed (2 * A i + 1) 0 = run xor (coins A 0 w) seed (2 * A i + 1) 0 := by
+  have := first_coins other_150 h (x := seed) (e := 0) (p := 0) (fun p hp => by simp [seed]; omega) (by simp [seed]) (by omega) v w n
+  simpa only [center_tick] using this
+
+/-- Every sequence of colors at these ticks of the center comes from one and only one outcome. -/
 theorem center_shows (h : Apart A) (s : Nat → Bool) :
-    ∃ w, (∀ i, run xor (coins A 0 w) one (2 * A i + 1) 0 = s i) ∧ ∀ v, (∀ i, run xor (coins A 0 v) one (2 * A i + 1) 0 = s i) → v = w := by
-  have t : ∀ i, arrival A 0 0 i = 2 * A i + 1 := fun i => by simp only [arrival]; omega
-  have := every_pattern other_150 h (x := one) (e := 0) (p := 0) (fun p hp => by simp [one]; omega) (by simp [one]) (by omega) s
-  simpa only [t] using this
+    ∃ w, (∀ i, run xor (coins A 0 w) seed (2 * A i + 1) 0 = s i) ∧ ∀ v, (∀ i, run xor (coins A 0 v) seed (2 * A i + 1) 0 = s i) → v = w := by
+  have := every_pattern other_150 h (x := seed) (e := 0) (p := 0) (fun p hp => by simp [seed]; omega) (by simp [seed]) (by omega) s
+  simpa only [center_tick] using this
 
 /-- If all coins show Rule 30, this is Rule 30 itself. -/
-theorem all_rule30 : ∀ (t : Nat) (p : Int), run g (coins A 0 fun _ => false) one t p = Rule30Jen.cell t p
-  | 0, p => by simp [run, one, Rule30Jen.cell]
+theorem all_rule30 : ∀ (t : Nat) (p : Int), run g (coins A 0 fun _ => false) seed t p = Rule30Jen.cell t p
+  | 0, p => by simp [run, seed, Rule30Jen.cell]
   | t+1, p => by
     have c : coins A 0 (fun _ => false) p = false := by simp [coins]
     rw [run, c, all_rule30 t, all_rule30 t, all_rule30 t]; simp [add, Rule30Jen.cell, Rule30Jen.rule]

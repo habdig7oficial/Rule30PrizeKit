@@ -33,7 +33,7 @@ means measure zero is not formalized.
 namespace Ruliology.CellularAutomata.Rule30UndisturbedStarts
 
 open Rule30Jen Rule30Realization
-open Rule30AlmostEveryLeft (Null avoid firstCells leftCells_eq)
+open Rule30AlmostEveryLeft (Null avoid firstCells flat_le leftCells_eq)
 open Rule30FiniteRoots (allLists_nodup length_of_mem_allLists)
 
 /-! ## Diagonals and their continuations -/
@@ -517,16 +517,6 @@ private theorem flat_eq {α β : Type} (l : List α) (f : α → List β) (c : N
   | cons a l ih =>
     simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.succ_mul]
     rw [h a (by simp), ih fun b hb => h b (by simp [hb])]; omega
-
-private theorem flat_le {α β : Type} (l : List α) (f : α → List β) (c : Nat) (h : ∀ a, a ∈ l → (f a).length ≤ c) :
-    (l.flatMap f).length ≤ l.length * c := by
-  induction l with
-  | nil => simp
-  | cons a l ih =>
-    have h1 := h a (by simp)
-    have h2 := ih fun b hb => h b (by simp [hb])
-    simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.succ_mul]
-    omega
 
 /-- **At most one word in `N` lets a given column repeat**, once the words are long enough. -/
 theorem few_repeat (k : Int) {T P N n : Nat} (hP : 0 < P) (hn : 2 * (T + N + 2 ^ (N + 1) * P) < n) :
